@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Tes Istima' Bahasa Arab</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Babel untuk JSX -->
+    <script src="https://unpkg.com/@babel/standalone@7.23.5/babel.min.js"></script>
+
+    <!-- Import Map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "firebase/app": "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js",
+            "firebase/analytics": "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js",
+            "firebase/auth": "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js",
+            "firebase/firestore": "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js"
+        }
+    }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;700&display=swap');
+        
+        body { font-family: 'Segoe UI', sans-serif; }
+        .arabic-text { font-family: 'Noto Naskh Arabic', serif; direction: rtl; }
+        
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #10b981; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #059669; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module" data-presets="react">
+        import React, { useState, useEffect, useRef } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { initializeApp } from 'firebase/app';
+        import { getAuth, signInAnonymously, onAuthStateChanged, signOut, signInWithCustomToken } from 'firebase/auth';
+        import { getFirestore, collection, addDoc, query, where, onSnapshot, doc, setDoc, getDoc } from 'firebase/firestore';
+
+        // --- IKON ---
+        const Icon = ({ path, className, size = 24 }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{path}</svg>
+        );
+        const Play = (p) => <Icon {...p} path={<polygon points="5 3 19 12 5 21 5 3"></polygon>} />;
+        const Pause = (p) => <Icon {...p} path={<><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></>} />;
+        const Clock = (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></>} />;
+        const CheckCircle = (p) => <Icon {...p} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></>} />;
+        const BookOpen = (p) => <Icon {...p} path={<><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></>} />;
+        const Award = (p) => <Icon {...p} path={<><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></>} />;
+        const Volume2 = (p) => <Icon {...p} path={<><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></>} />;
+        const LogOut = (p) => <Icon {...p} path={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></>} />;
+        const Settings = (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></>} />;
+        const Download = (p) => <Icon {...p} path={<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></>} />;
+        const Filter = (p) => <Icon {...p} path={<><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></>} />;
+        const Lock = (p) => <Icon {...p} path={<><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></>} />;
+
+        // --- KONFIGURASI FIREBASE ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "AIzaSyD67Pbe6DB0N6w-nTgpB9ivNFodSYf1szY",
+            authDomain: "istima-test.firebaseapp.com",
+            projectId: "istima-test",
+            storageBucket: "istima-test.firebasestorage.app",
+            messagingSenderId: "574090269708",
+            appId: "1:574090269708:web:8db42077446dc5bdd60a29",
+            measurementId: "G-EN11LWLFEZ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'istima-test-app';
+
+        // --- DATABASE SOAL LENGKAP (50 SOAL) ---
+        // Mapping Audio Files - PATH RELATIF KE FOLDER 'audio'
+        const AUDIO_FILES = {
+            materi1: "audio/1. Ta'aruf Monolog.wav",
+            materi2: "audio/2. Ta'aruf Dialog.wav",
+            materi3: "audio/3. Kegiatan Sehari-hari.wav",
+            materi4: "audio/4. Deskripsi Tempat.wav",
+            materi5: "audio/5. Belanja.wav",
+            materi6: "audio/6. Menawar Barang.wav",
+            materi7: "audio/7. transportasi umum.wav",
+            materi8: "audio/8. Hobi.wav",
+            materi9: "audio/9. Cuaca.wav",
+            materi10: "audio/10. Liburan.wav"
+        };
+
+        const QUESTIONS_DATA = [
+            // MATERI 1 (Q1-5)
+            { id: 1,  audio: AUDIO_FILES.materi1, q: "مِنْ أَيْنَ أَحْمَدُ بْنُ يُوسُفَ؟", opts: ["مِنْ مِصْرَ", "مِنَ الإِمَارَاتِ", "مِنَ المَمْلَكَةِ العَرَبِيَّةِ السُّعُودِيَّةِ", "مِنَ المَمْلَكَةِ المُتَّحِدَةِ"], ans: 2 },
+            { id: 2,  audio: AUDIO_FILES.materi1, q: "كَمْ عُمْرُ أَحْمَدَ؟", opts: ["سَبْعٌ وَعِشْرُونَ سَنَةً", "خَمْسٌ وَثَلَاثُونَ سَنَةً", "ثَلَاثُونَ سَنَةً", "خَمْسٌ وَعِشْرُونَ سَنَةً"], ans: 2 },
+            { id: 3,  audio: AUDIO_FILES.materi1, q: "أَيْنَ وُلِدَ أَحْمَدُ؟", opts: ["فِي دُبَيَّ", "فِي الرِّيَاضِ", "فِي القَاهِرَةِ", "فِي لَنْدَنَ"], ans: 1 },
+            { id: 4,  audio: AUDIO_FILES.materi1, q: "أَيْنَ يَعِيشُ أَحْمَدُ الآنَ؟", opts: ["فِي الرِّيَاضِ", "فِي دُبَيَّ", "فِي جِدَّةَ", "فِي لَنْدَنَ"], ans: 1 },
+            { id: 5,  audio: AUDIO_FILES.materi1, q: "كَمْ سَنَةً أَقَامَ أَحْمَدُ فِي الإِمَارَاتِ؟", opts: ["سَنَتَيْنِ", "ثَلَاثَ سَنَوَاتٍ", "خَمْسَ سَنَوَاتٍ", "عَشْرَ سَنَوَاتٍ"], ans: 2 },
+            
+            // MATERI 2 (Q6-10) - Note: Text starts at 11 in prompt, normalizing to 6-10 for system continuity
+            { id: 6,  audio: AUDIO_FILES.materi2, q: "مَا اسْمُ المَرْأَةِ فِي الحِوَارِ؟", opts: ["فَاطِمَة", "عَائِشَة", "لَيْلَى", "سَارَة"], ans: 2 },
+            { id: 7,  audio: AUDIO_FILES.materi2, q: "مِنْ أَيْنَ لَيْلَى؟", opts: ["مِنَ الإِمَارَاتِ", "مِنْ مِصْرَ", "مِنَ السُّعُودِيَّةِ", "مِنْ بَرِيطَانِيَا"], ans: 1 },
+            { id: 8,  audio: AUDIO_FILES.materi2, q: "كَمْ عُمْرُ لَيْلَى؟", opts: ["ثَلَاثُونَ سَنَةً", "خَمْسٌ وَعِشْرُونَ سَنَةً", "سَبْعٌ وَعِشْرُونَ سَنَةً", "ثَمَانٍ وَعِشْرُونَ سَنَةً"], ans: 2 },
+            { id: 9,  audio: AUDIO_FILES.materi2, q: "أَيْنَ تَعِيشُ لَيْلَى الآنَ؟", opts: ["فِي القَاهِرَةِ", "فِي دُبَيَّ", "فِي لَنْدَنَ", "فِي الرِّيَاضِ"], ans: 2 },
+            { id: 10, audio: AUDIO_FILES.materi2, q: "مَا تَخَصُّصُ دِرَاسَةِ لَيْلَى؟", opts: ["الطِّبّ", "التَّعْلِيم", "الهَنْدَسَةُ المِعْمَارِيَّةُ", "الأَدَبُ"], ans: 2 },
+
+            // MATERI 3 (Q11-15)
+            { id: 11, audio: AUDIO_FILES.materi3, q: "مَتَى يَسْتَيْقِظُ الْمُتَكَلِّمُ؟", opts: ["فِي السَّاعَةِ الْخَامِسَةِ", "فِي السَّاعَةِ السَّادِسَةِ", "فِي السَّاعَةِ السَّابِعَةِ", "فِي السَّاعَةِ الثَّامِنَةِ"], ans: 1 },
+            { id: 12, audio: AUDIO_FILES.materi3, q: "مَاذَا يَعْمَلُ الْمُتَكَلِّمُ؟", opts: ["مُدَرِّس", "طَبِيب", "مُهَنْدِس", "تَاجِر"], ans: 2 },
+            { id: 13, audio: AUDIO_FILES.materi3, q: "كَيْفَ يَذْهَبُ إِلَى الْعَمَلِ؟", opts: ["بِالسَّيَّارَةِ", "بِالْحَافِلَةِ", "بِالْقِطَارِ", "مَشْيًا"], ans: 2 },
+            { id: 14, audio: AUDIO_FILES.materi3, q: "مَتَى يَنْتَهِي مِنَ الْعَمَلِ؟", opts: ["فِي السَّاعَةِ الرَّابِعَةِ", "فِي السَّاعَةِ الْخَامِسَةِ مَسَاءً", "فِي السَّاعَةِ السَّادِسَةِ", "فِي السَّاعَةِ السَّابِعَةِ"], ans: 1 },
+            { id: 15, audio: AUDIO_FILES.materi3, q: "مَعَ مَنْ يَتَنَاوَلُ الْعَشَاءَ؟", opts: ["مَعَ أَصْدِقَائِهِ", "مَعَ زُمَلَائِهِ", "مَعَ عَائِلَتِهِ", "وَحْدَهُ"], ans: 2 },
+
+            // MATERI 4 (Q16-20)
+            { id: 16, audio: AUDIO_FILES.materi4, q: "أَيْنَ يَسْكُنُ خَالِدٌ؟", opts: ["فِي مَرْكَزِ الْمَدِينَةِ", "فِي ضَاحِيَةِ الْمَدِينَةِ", "فِي الْقَرْيَةِ", "فِي بِنَايَةٍ شَاهِقَةٍ"], ans: 1 },
+            { id: 17, audio: AUDIO_FILES.materi4, q: "كَمْ غُرْفَةً فِي مَنْزِلِ خَالِدٍ؟", opts: ["غُرْفَتَانِ", "ثَلَاثُ غُرَفٍ", "أَرْبَعُ غُرَفٍ", "خَمْسُ غُرَفٍ"], ans: 1 },
+            { id: 18, audio: AUDIO_FILES.materi4, q: "مَاذَا يُوجَدُ فِي غُرْفَةِ النَّوْمِ؟", opts: ["تِلْفَازٌ", "سَرِيرٌ كَبِيرٌ", "مَكْتَبٌ", "ثَلَّاجَةٌ"], ans: 1 },
+            { id: 19, audio: AUDIO_FILES.materi4, q: "أَيْنَ يَقَعُ مَكْتَبُ خَالِدٍ؟", opts: ["فِي الطَّابِقِ الثَّالِثِ", "فِي الطَّابِقِ الرَّابِعِ", "فِي الطَّابِقِ الْخَامِسِ", "فِي الطَّابِقِ السَّادِسِ"], ans: 2 },
+            { id: 20, audio: AUDIO_FILES.materi4, q: "مَاذَا يُحِبُّ خَالِدٌ فِي مَكَانِ عَمَلِهِ؟", opts: ["الْجُلُوسَ مَعَ الأَصْدِقَاءِ", "الْجُلُوسَ بِجَانِبِ النَّافِذَةِ", "الْعَمَلَ لَيْلًا", "السَّفَرَ كَثِيرًا"], ans: 1 },
+
+            // MATERI 5 (Q21-25)
+            { id: 21, audio: AUDIO_FILES.materi5, q: "أَيْنَ ذَهَبَ الْمُتَكَلِّمُ؟", opts: ["إِلَى الْمَكْتَبِ", "إِلَى السُّوقِ الشَّعْبِيِّ", "إِلَى الْمَقْهَى", "إِلَى الْمَنْزِلِ"], ans: 1 },
+            { id: 22, audio: AUDIO_FILES.materi5, q: "مَاذَا اشْتَرَى أَوَّلًا؟", opts: ["الْبَصَلَ", "الْعَسَلَ", "التُّفَّاحَ", "الشَّايَ"], ans: 2 },
+            { id: 23, audio: AUDIO_FILES.materi5, q: "كَمْ كَانَ سِعْرُ التُّفَّاحِ بَعْدَ التَّخْفِيضِ؟", opts: ["خَمْسَةُ رِيَالَاتٍ", "ثَلَاثَةُ رِيَالَاتٍ", "أَرْبَعَةُ رِيَالَاتٍ", "سِتَّةُ رِيَالَاتٍ"], ans: 2 },
+            { id: 24, audio: AUDIO_FILES.materi5, q: "لِمَاذَا خَفَّضَ الْبَائِعُ السِّعْرَ؟", opts: ["لِأَنَّ السُّوقَ فَارِغٌ", "لِأَنَّهُ زَبُونٌ دَائِمٌ", "لِأَنَّ الْفَاكِهَةَ قَدِيمَةٌ", "لِأَنَّهُ اشْتَرَى كَثِيرًا"], ans: 1 },
+            { id: 25, audio: AUDIO_FILES.materi5, q: "مَا الَّذِي يَدُلُّ عَلَى رِضَا الْمُتَكَلِّمِ فِي نِهَايَةِ النَّصِّ؟", opts: ["شُرْبُ الشَّايِ", "جُلُوسُهُ فِي الْمَقْهَى", "عَوْدَتُهُ مُسْتَعْجِلًا", "شُعُورُهُ بِالسَّعَادَةِ وَالرِّضَا"], ans: 3 },
+
+            // MATERI 6 (Q26-30)
+            { id: 26, audio: AUDIO_FILES.materi6, q: "مَاذَا تُرِيدُ الْمَرْأَةُ شِرَاءَهُ؟", opts: ["الْمَلَابِسَ", "الْخُضْرَوَاتِ وَالْفَوَاكِهَ", "الْكُتُبَ", "الْعَسَلَ"], ans: 1 },
+            { id: 27, audio: AUDIO_FILES.materi6, q: "أَيُّ سِلْعَةٍ كَانَ سِعْرُهَا مُرْتَفِعًا؟", opts: ["التَّمْرُ", "الْخِيَارُ", "التُّفَّاحُ", "الْبَصَلُ"], ans: 1 },
+            { id: 28, audio: AUDIO_FILES.materi6, q: "مَتَى وَافَقَ الرَّجُلُ عَلَى تَخْفِيضِ السِّعْرِ؟", opts: ["بَعْدَ شِرَاءِ الْخُضْرَوَاتِ", "بَعْدَ نِقَاشٍ قَصِيرٍ", "قَبْلَ السُّؤَالِ عَنِ السِّعْرِ", "بَعْدَ الذَّهَابِ إِلَى الْمَنْزِلِ"], ans: 1 },
+            { id: 29, audio: AUDIO_FILES.materi6, q: "إِلَى أَيْنَ ذَهَبَتِ الْمَرْأَةُ بَعْدَ ذٰلِكَ؟", opts: ["إِلَى الْمَنْزِلِ", "إِلَى مَحَلِّ الْأَعْشَابِ الْعِطْرِيَّةِ", "إِلَى الْمَقْهَى", "إِلَى الْمَكْتَبِ"], ans: 1 },
+            { id: 30, audio: AUDIO_FILES.materi6, q: "مَا الَّذِي يَدُلُّ عَلَى نَجَاحِ التَّفَاوُضِ فِي الْحِوَارِ؟", opts: ["كَثْرَةُ الْحَدِيثِ", "غَضَبُ الرَّجُلِ", "حُصُولُ الْمَرْأَةِ عَلَى سِعْرٍ جَيِّدٍ وَشُعُورِهَا بِالسَّعَادَةِ", "عَوْدَتُهَا مُبَكِّرًا"], ans: 2 },
+
+            // MATERI 7 (Q31-35)
+            { id: 31, audio: AUDIO_FILES.materi7, q: "كَيْفَ ذَهَبَتْ عَائِشَةُ إِلَى عَمَلِهَا؟", opts: ["بِالسَّيَّارَةِ", "مَشْيًا", "بِوَسَائِلِ النَّقْلِ الْعَامِّ", "بِالدَّرَّاجَةِ"], ans: 2 },
+            { id: 32, audio: AUDIO_FILES.materi7, q: "مَتَى خَرَجَتْ مِنَ الْمَنْزِلِ؟", opts: ["السَّادِسَةِ", "السَّابِعَةِ صَبَاحًا", "الثَّامِنَةِ", "التَّاسِعَةِ"], ans: 1 },
+            { id: 33, audio: AUDIO_FILES.materi7, q: "أَيَّ حَافِلَةٍ رَكِبَتْ؟", opts: ["رَقْمَ ثَلَاثَةٍ", "رَقْمَ أَرْبَعَةٍ", "رَقْمَ خَمْسَةٍ", "رَقْمَ سِتَّةٍ"], ans: 2 },
+            { id: 34, audio: AUDIO_FILES.materi7, q: "كَيْفَ عَرَفَتْ مَحَطَّةَ النُّزُولِ؟", opts: ["مِنَ الْخَرِيطَةِ", "مِنَ السَّائِقِ", "مِنِ اِمْرَأَةٍ كَبِيرَةٍ فِي السِّنِّ", "مِنْ صَدِيقَتِهَا"], ans: 2 },
+            { id: 35, audio: AUDIO_FILES.materi7, q: "مَا الَّذِي يَدُلُّ عَلَى أَنَّ الرِّحْلَةَ كَانَتْ مُنَظَّمَةً؟", opts: ["كَثْرَةُ الْمَحَطَّاتِ", "اسْتِخْدَامُ أَكْثَرَ مِنْ وَسِيلَةِ نَقْلٍ مَعَ مَعْرِفَةِ أَمَاكِنِ النُّزُولِ", "طُولُ الطَّرِيقِ", "تَأَخُّرُ الْوُصُولِ"], ans: 1 },
+
+            // MATERI 8 (Q36-40)
+            { id: 36, audio: AUDIO_FILES.materi8, q: "مَاذَا تُحِبُّ الْمُتَكَلِّمَةُ فِي وَقْتِ فَرَاغِهَا؟", opts: ["النَّوْمَ", "مُشَاهَدَةَ التِّلْفَازِ", "مُمَارَسَةَ الرِّيَاضَةِ", "الطَّهْيَ"], ans: 2 },
+            { id: 37, audio: AUDIO_FILES.materi8, q: "أَيْنَ تَجْرِي عَادَةً؟", opts: ["فِي الشَّارِعِ", "فِي الْحَدِيقَةِ الْقَرِيبَةِ", "فِي الْمَلْعَبِ", "فِي الْبَيْتِ"], ans: 1 },
+            { id: 38, audio: AUDIO_FILES.materi8, q: "كَمْ مُدَّةَ الْجَرْيِ؟", opts: ["رُبْعُ سَاعَةٍ", "نِصْفُ سَاعَةٍ", "سَاعَةٌ", "سَاعَتَانِ"], ans: 1 },
+            { id: 39, audio: AUDIO_FILES.materi8, q: "مَاذَا تُشَاهِدُ فِي عُطَلَةِ نِهَايَةِ الْأُسْبُوعِ؟", opts: ["الْأَخْبَارَ", "الْأَفْلَامَ الْكُومِيدِيَّةَ أَوِ الْمُغَامَرَاتِ", "الْوَثَائِقِيَّاتِ", "الرِّيَاضَةَ"], ans: 1 },
+            { id: 40, audio: AUDIO_FILES.materi8, q: "مَا فِكْرَةُ النَّصِّ الرَّئِيسَةُ؟", opts: ["أَهَمِّيَّةُ الرِّيَاضَةِ فَقَطْ", "فَوَائِدُ الْقِرَاءَةِ فَقَطْ", "كَيْفِيَّةُ اسْتِغْلَالِ وَقْتِ الْفَرَاغِ فِي تَحْسِينِ جَوْدَةِ الْحَيَاةِ", "أَنَوَاعُ الْكُتُبِ"], ans: 2 },
+
+            // MATERI 9 (Q41-45)
+            { id: 41, audio: AUDIO_FILES.materi9, q: "فِي أَيِّ فَصْلٍ نَحْنُ الآنَ؟", opts: ["الصَّيْفِ", "الْخَرِيفِ", "الشِّتَاءِ", "الرَّبِيعِ"], ans: 2 },
+            { id: 42, audio: AUDIO_FILES.materi9, q: "كَمْ تَصِلُ دَرَجَةُ الْحَرَارَةِ لَيْلًا؟", opts: ["عَشْرَ دَرَجَاتٍ", "خَمْسَ دَرَجَاتٍ مِئَوِيَّةٍ", "عِشْرِينَ دَرَجَةً", "أَرْبَعِينَ دَرَجَةً"], ans: 1 },
+            { id: 43, audio: AUDIO_FILES.materi9, q: "مَاذَا يُتَوَقَّعُ غَدًا؟", opts: ["ثُلُوجٌ", "شَمْسٌ قَوِيَّةٌ", "أَمْطَارٌ غَزِيرَةٌ مَعَ رِيَاحٍ شَدِيدَةٍ", "جَفَافٌ"], ans: 2 },
+            { id: 44, audio: AUDIO_FILES.materi9, q: "كَيْفَ يَكُونُ النَّهَارُ فِي الشِّتَاءِ؟", opts: ["طَوِيلًا", "قَصِيرًا", "حَارًّا", "مُعْتَدِلًا"], ans: 1 },
+            { id: 45, audio: AUDIO_FILES.materi9, q: "مَا الْفِكْرَةُ الرَّئِيسَةُ لِلْحِوَارِ؟", opts: ["وَصْفُ فَصْلٍ وَاحِدٍ", "الْمُقَارَنَةُ بَيْنَ الشِّتَاءِ وَالصَّيْفِ فَقَطْ", "رَبْطُ أَحْوَالِ الطَّقْسِ بِتَغَيُّرِ الْمُنَاخِ وَالْمَسْؤُولِيَّةِ الْبِيئِيَّةِ", "التَّنَبُّؤُ بِالطَّقْسِ"], ans: 2 },
+
+            // MATERI 10 (Q46-50)
+            { id: 46, audio: AUDIO_FILES.materi10, q: "إِلَى أَيْنَ ذَهَبَتْ سَارَةُ؟", opts: ["إِلَى الْبَحْرِ", "إِلَى الْجَبَلِ", "إِلَى الْمَدِينَةِ", "إِلَى الصَّحْرَاءِ"], ans: 1 },
+            { id: 47, audio: AUDIO_FILES.materi10, q: "كَمْ دَامَتِ الرِّحْلَةُ بِالسَّيَّارَةِ؟", opts: ["سَاعَةً", "سَاعَتَيْنِ", "ثَلَاثَ سَاعَاتٍ", "أَرْبَعَ سَاعَاتٍ"], ans: 1 },
+            { id: 48, audio: AUDIO_FILES.materi10, q: "مَاذَا فَعَلْنَ فِي الْيَوْمِ الثَّانِي؟", opts: ["تَسَوَّقْنَا", "زُرْنَا شَلَّالًا وَسَبَحْنَا", "جَلَسْنَا فِي الْفُنْدُقِ", "سَافَرْنَا إِلَى مَدِينَةٍ أُخْرَى"], ans: 1 },
+            { id: 49, audio: AUDIO_FILES.materi10, q: "كَيْفَ كَانَ الطَّقْسُ؟", opts: ["حَارًّا", "بَارِدًا جِدًّا", "مُعْتَدِلًا وَالسَّمَاءُ صَافِيَةٌ", "مُمْطِرًا"], ans: 2 },
+            { id: 50, audio: AUDIO_FILES.materi10, q: "مَا الَّذِي يَدُلُّ عَلَى نَجَاحِ الرِّحْلَةِ؟", opts: ["طُولُ الطَّرِيقِ", "كَثْرَةُ النَّشَاطَاتِ فَقَطْ", "شُعُورُهُمْ بِالسَّعَادَةِ وَالِامْتِنَانِ فِي النِّهَايَةِ", "الْإِقَامَةُ فِي فُنْدُقٍ"], ans: 2 }
+        ];
+
+        // KONFIGURASI UJIAN (Token & Labels)
+        const EXAM_CONFIG = {
+            pretest: { label: 'Pretes', token: 'istima1', desc: 'Ujian awal kemampuan dasar', icon: BookOpen, color: 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' },
+            uts: { label: 'UTS', token: 'istima2', desc: 'Ujian Tengah Semester', icon: Award, color: 'bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-100' },
+            uas: { label: 'UAS', token: 'istima3', desc: 'Ujian Akhir Semester', icon: CheckCircle, color: 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100' }
+        };
+
+        // --- APLIKASI UTAMA ---
+        function App() {
+            const [user, setUser] = useState(null);
+            const [userData, setUserData] = useState(null); 
+            const [view, setView] = useState('LOGIN'); 
+            const [examType, setExamType] = useState(null);
+            const [answers, setAnswers] = useState({});
+            const [score, setScore] = useState(0);
+            const [timeLeft, setTimeLeft] = useState(60 * 60); 
+            const [examDuration, setExamDuration] = useState(60); 
+            const [isPlaying, setIsPlaying] = useState(null); 
+            const [examResults, setExamResults] = useState([]);
+            // State baru untuk Admin Filter
+            const [adminFilter, setAdminFilter] = useState('ALL');
+
+            const audioRefs = useRef({});
+
+            // Auth Logic
+            useEffect(() => {
+                const initAuth = async () => {
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            if (!auth.currentUser) await signInAnonymously(auth);
+                        }
+                    } catch (e) { console.log("Auth Error: ", e); }
+                };
+                initAuth();
+
+                const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+                    if (currentUser) {
+                        setUser(currentUser);
+                        try {
+                            const userDoc = await getDoc(doc(db, 'artifacts', APP_ID, 'users', currentUser.uid, 'profile', 'info'));
+                            if (userDoc.exists()) {
+                                setUserData(userDoc.data());
+                                setView(userDoc.data().role === 'admin' ? 'ADMIN' : 'DASHBOARD');
+                            }
+                        } catch (e) {
+                            console.error("Error fetching user profile:", e);
+                        }
+                    } else {
+                        setUser(null);
+                        setUserData(null);
+                        setView('LOGIN');
+                    }
+                });
+                return () => unsubscribe();
+            }, []);
+
+            // Admin Data Listener
+            useEffect(() => {
+                if (user && userData?.role === 'admin') {
+                    const q = query(collection(db, 'artifacts', APP_ID, 'public', 'data', 'exam_results'));
+                    const unsubscribe = onSnapshot(q, (snapshot) => {
+                        const results = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                        setExamResults(results);
+                    }, (error) => { console.error("Error fetching exam results:", error); });
+                    return () => unsubscribe();
+                }
+            }, [user, userData]);
+
+            // Timer
+            useEffect(() => {
+                let timer;
+                if (view === 'EXAM' && timeLeft > 0) {
+                    timer = setInterval(() => { setTimeLeft((prev) => prev - 1); }, 1000);
+                } else if (view === 'EXAM' && timeLeft === 0) {
+                    submitExam();
+                }
+                return () => clearInterval(timer);
+            }, [view, timeLeft]);
+
+            const handleLogin = async (e) => {
+                e.preventDefault();
+                const name = e.target.name.value;
+                const identifier = e.target.identifier.value; 
+                const userClass = e.target.kelas ? e.target.kelas.value : '';
+                const isAdmin = name.toLowerCase() === 'admin' && identifier === 'admin123';
+                
+                try {
+                    if (!auth.currentUser) {
+                         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    }
+                    const role = isAdmin ? 'admin' : 'student';
+                    const profileData = { name, identifier, kelas: userClass, role, lastLogin: new Date().toISOString() };
+                    if (auth.currentUser) {
+                        await setDoc(doc(db, 'artifacts', APP_ID, 'users', auth.currentUser.uid, 'profile', 'info'), profileData);
+                        setUserData(profileData);
+                        setView(role === 'admin' ? 'ADMIN' : 'DASHBOARD');
+                    }
+                } catch (error) { alert("Gagal masuk: " + error.message); }
+            };
+
+            const handleLogout = async () => {
+                await signOut(auth);
+                setUserData(null);
+                setView('LOGIN');
+                setAnswers({});
+                setScore(0);
+            };
+
+            // VALIDASI KODE UJIAN
+            const attemptStartExam = (key) => {
+                const config = EXAM_CONFIG[key];
+                const inputToken = prompt(`Masukkan Kode Token untuk ${config.label}:`);
+                
+                if (inputToken === config.token) {
+                    setExamType({ id: key, ...config });
+                    setTimeLeft(examDuration * 60); 
+                    setView('EXAM');
+                    setAnswers({});
+                    window.scrollTo(0,0);
+                } else {
+                    alert("Kode Token Salah! Silakan coba lagi.");
+                }
+            };
+
+            const toggleAudio = (id) => {
+                const audio = audioRefs.current[id];
+                if (!audio) return;
+                if (isPlaying === id) {
+                    audio.pause();
+                    setIsPlaying(null);
+                } else {
+                    if (isPlaying && audioRefs.current[isPlaying]) {
+                        audioRefs.current[isPlaying].pause();
+                        audioRefs.current[isPlaying].currentTime = 0;
+                    }
+                    audio.play();
+                    setIsPlaying(id);
+                }
+            };
+
+            const selectAnswer = (questionId, optionIndex) => {
+                setAnswers(prev => ({ ...prev, [questionId]: optionIndex }));
+            };
+
+            const submitExam = async () => {
+                let correctCount = 0;
+                QUESTIONS_DATA.forEach(q => {
+                    if (answers[q.id] === q.ans) { correctCount++; }
+                });
+                const finalScore = (correctCount / QUESTIONS_DATA.length) * 100;
+                setScore(finalScore);
+                setView('RESULT');
+
+                if (user && userData) {
+                    try {
+                        await addDoc(collection(db, 'artifacts', APP_ID, 'public', 'data', 'exam_results'), {
+                            studentName: userData.name,
+                            studentId: userData.identifier,
+                            studentClass: userData.kelas || '-',
+                            examType: examType.label,
+                            score: finalScore,
+                            date: new Date().toISOString(),
+                            correct: correctCount,
+                            total: QUESTIONS_DATA.length
+                        });
+                    } catch (e) { console.error("Error saving result", e); }
+                }
+            };
+
+            const formatTime = (seconds) => {
+                const m = Math.floor(seconds / 60);
+                const s = seconds % 60;
+                return `${m}:${s < 10 ? '0' : ''}${s}`;
+            };
+
+            // --- ADMIN FUNCTION: DOWNLOAD CSV ---
+            const downloadCSV = () => {
+                // Filter data based on current view selection
+                const dataToExport = adminFilter === 'ALL' 
+                    ? examResults 
+                    : examResults.filter(r => r.examType === (EXAM_CONFIG[adminFilter.toLowerCase()]?.label || adminFilter));
+
+                const headers = ["Nama Lengkap", "NIM", "Kelas", "Jenis Ujian", "Jawaban Benar", "Jawaban Salah", "Nilai Akhir", "Waktu Pengerjaan"];
+                
+                const csvContent = [
+                    headers.join(","),
+                    ...dataToExport.map(row => {
+                        const wrong = row.total - row.correct;
+                        const date = new Date(row.date).toLocaleString().replace(',', '');
+                        return `"${row.studentName}","${row.studentId}","${row.studentClass}","${row.examType}",${row.correct},${wrong},${row.score.toFixed(2)},"${date}"`;
+                    })
+                ].join("\n");
+
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement("a");
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", `Rekap_Nilai_${adminFilter}_${new Date().toISOString().slice(0,10)}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            // --- VIEWS ---
+            const LoginScreen = () => (
+                <div className="min-h-screen bg-emerald-50 flex items-center justify-center p-4 font-sans">
+                    <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md border-t-4 border-emerald-600">
+                        <div className="text-center mb-8">
+                            <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <Volume2 className="w-8 h-8 text-emerald-600" />
+                            </div>
+                            <h1 className="text-2xl font-bold text-gray-800">Tes Istima' Online</h1>
+                            <p className="text-gray-500">Pendaftaran & Masuk Peserta</p>
+                        </div>
+                        <form onSubmit={handleLogin} className="space-y-4">
+                            <div><label className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label><input name="name" required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Contoh: Ahmad Abdullah" /></div>
+                            <div><label className="block text-sm font-medium text-gray-700 mb-1">NIM</label><input name="identifier" required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Nomor Induk Mahasiswa" /></div>
+                            <div><label className="block text-sm font-medium text-gray-700 mb-1">Kelas</label><input name="kelas" required className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Contoh: 3A / PBA-B" /></div>
+                            <button type="submit" className="w-full bg-emerald-600 text-white py-3 rounded-lg font-semibold hover:bg-emerald-700 transition shadow-lg mt-6">Daftar & Masuk</button>
+                        </form>
+                    </div>
+                </div>
+            );
+
+            const StudentDashboard = () => (
+                <div className="min-h-screen bg-gray-50 pb-12">
+                    <nav className="bg-emerald-700 text-white p-4 shadow-lg sticky top-0 z-10">
+                        <div className="max-w-4xl mx-auto flex justify-between items-center">
+                            <div className="flex items-center space-x-2"><BookOpen className="w-6 h-6" /><span className="font-bold text-lg hidden sm:inline">Dashboard Mahasiswa</span></div>
+                            <div className="flex items-center space-x-4">
+                                <div className="text-right hidden sm:block"><div className="text-sm font-medium">{userData?.name}</div><div className="text-xs text-emerald-200">Kelas: {userData?.kelas}</div></div>
+                                <button onClick={handleLogout} className="p-2 hover:bg-emerald-800 rounded-full transition"><LogOut size={20} /></button>
+                            </div>
+                        </div>
+                    </nav>
+                    <div className="max-w-4xl mx-auto mt-8 p-4">
+                        <div className="bg-white rounded-xl p-6 shadow-sm mb-8 border border-gray-100"><h2 className="text-xl font-bold text-gray-800 mb-2">Ahlan wa Sahlan, {userData?.name}</h2><p className="text-gray-600">Silakan pilih ujian. Anda memerlukan kode token untuk memulai.</p></div>
+                        <div className="grid md:grid-cols-3 gap-6">
+                            {Object.entries(EXAM_CONFIG).map(([key, config]) => (
+                                <div key={key} className={`bg-white rounded-xl shadow-sm border ${config.color.split(' ')[2]} overflow-hidden hover:shadow-md transition cursor-pointer group flex flex-col`} onClick={() => attemptStartExam(key)}>
+                                    <div className={`p-6 ${config.color.split(' ').slice(0, 2).join(' ')} flex justify-center items-center h-32`}><config.icon size={48} /></div>
+                                    <div className="p-6 flex-1 flex flex-col">
+                                        <h3 className="font-bold text-lg text-gray-800 mb-1">{config.label}</h3>
+                                        <p className="text-sm text-gray-500 mb-4 flex-1">{config.desc}</p>
+                                        <div className="flex items-center text-xs text-gray-500 space-x-3 mb-4"><Lock size={14} className="mr-1"/> Perlu Token</div>
+                                        <button className="w-full py-2 border border-emerald-600 text-emerald-600 rounded-lg font-medium group-hover:bg-emerald-600 group-hover:text-white transition">Mulai Ujian</button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const ExamInterface = () => (
+                <div className="min-h-screen bg-gray-100">
+                    <div className="bg-white shadow-md p-4 sticky top-0 z-20 border-b border-gray-200">
+                        <div className="max-w-4xl mx-auto flex justify-between items-center">
+                            <div className="flex items-center space-x-3"><div className={`text-2xl font-mono font-bold ${timeLeft < 300 ? 'text-red-600 animate-pulse' : 'text-emerald-700'}`}>{formatTime(timeLeft)}</div><span className="text-xs text-gray-500 uppercase font-semibold hidden sm:inline">Sisa Waktu</span></div>
+                            <div className="flex items-center gap-2"><span className="text-sm font-semibold text-gray-600 mr-2 hidden sm:inline">{examType?.label}</span><button onClick={() => { if(confirm("Yakin ingin mengumpulkan?")) submitExam() }} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-emerald-700 transition shadow">Selesai</button></div>
+                        </div>
+                    </div>
+                    <div className="max-w-3xl mx-auto py-8 px-4">
+                        <div className="space-y-6">
+                            {QUESTIONS_DATA.map((q, idx) => (
+                                <div key={q.id} className="bg-white rounded-xl p-6 shadow-sm border border-gray-200 relative overflow-hidden">
+                                    <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
+                                    <div className="flex flex-col md:flex-row gap-4">
+                                        <div className="flex-shrink-0"><span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm">{idx + 1}</span></div>
+                                        <div className="flex-grow">
+                                            {/* Audio hanya muncul sekali per grup materi (setiap kelipatan 5 atau di awal) untuk efisiensi, tapi disini kita pasang per soal sesuai request */}
+                                            <div className="bg-gray-50 rounded-lg p-3 flex items-center space-x-3 mb-4 border border-gray-200">
+                                                <button onClick={() => toggleAudio(q.id)} className="w-10 h-10 flex items-center justify-center bg-emerald-600 rounded-full text-white hover:bg-emerald-700 transition flex-shrink-0">{isPlaying === q.id ? <Pause size={18} /> : <Play size={18} />}</button>
+                                                <div className="flex-1 min-w-0"><div className="h-1 bg-gray-300 rounded-full overflow-hidden"><div className={`h-full bg-emerald-500 ${isPlaying === q.id ? 'animate-pulse w-full' : 'w-0'}`}></div></div></div>
+                                                <audio ref={el => audioRefs.current[q.id] = el} src={q.audio} onEnded={() => setIsPlaying(null)} />
+                                            </div>
+                                            <p className="text-xl text-gray-900 font-medium mb-4 arabic-text leading-loose">{q.q}</p>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                {q.opts.map((opt, optIdx) => (
+                                                    <label key={optIdx} className={`flex items-center p-3 rounded-lg border cursor-pointer transition select-none ${answers[q.id] === optIdx ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500' : 'border-gray-200 hover:bg-gray-50'}`}>
+                                                        <input type="radio" name={`q-${q.id}`} className="hidden" onChange={() => selectAnswer(q.id, optIdx)} checked={answers[q.id] === optIdx} />
+                                                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center mr-3 flex-shrink-0 ${answers[q.id] === optIdx ? 'border-emerald-600 bg-emerald-600' : 'border-gray-400'}`}>{answers[q.id] === optIdx && <div className="w-1.5 h-1.5 bg-white rounded-full"></div>}</div>
+                                                        <span className="text-gray-800 text-lg arabic-text">{opt}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const ResultScreen = () => (
+                <div className="min-h-screen bg-emerald-50 flex items-center justify-center p-4">
+                    <div className="bg-white p-8 rounded-3xl shadow-xl w-full max-w-lg text-center">
+                        <div className="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6"><Award className="w-12 h-12 text-emerald-600" /></div>
+                        <h2 className="text-2xl font-bold text-gray-800 mb-2">Alhamdulillah, Selesai!</h2>
+                        <p className="text-gray-500 mb-6">Anda telah menyelesaikan {examType?.label}.</p>
+                        <div className="bg-gray-50 rounded-xl p-6 mb-8 border border-gray-100">
+                            <p className="text-xs text-gray-500 uppercase tracking-wide font-bold mb-2">Nilai Akhir</p>
+                            <div className="text-6xl font-bold text-emerald-600">{score.toFixed(0)}</div>
+                        </div>
+                        <button onClick={() => setView('DASHBOARD')} className="bg-emerald-800 text-white px-8 py-3 rounded-xl font-semibold hover:bg-emerald-900 transition w-full shadow-lg">Kembali ke Dashboard</button>
+                    </div>
+                </div>
+            );
+
+            const AdminDashboard = () => {
+                const filteredResults = adminFilter === 'ALL' 
+                    ? examResults 
+                    : examResults.filter(r => r.examType === (EXAM_CONFIG[adminFilter.toLowerCase()]?.label || adminFilter));
+
+                return (
+                    <div className="min-h-screen bg-gray-100 flex flex-col md:flex-row">
+                        <div className="w-full md:w-64 bg-gray-900 text-white p-4 flex flex-col">
+                            <div className="text-xl font-bold mb-6 flex items-center gap-2"><Settings size={20}/> Admin Panel</div>
+                            <div className="flex-1 space-y-1"><div className="p-3 bg-gray-800 rounded font-medium">Rekap Nilai</div></div>
+                            <button onClick={handleLogout} className="mt-4 md:mt-auto flex items-center text-red-400 hover:text-red-300 p-2"><LogOut size={16} className="mr-2"/> Keluar</button>
+                        </div>
+                        <div className="flex-1 p-4 md:p-8 overflow-y-auto">
+                            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                                <div><h1 className="text-2xl font-bold text-gray-800">Hasil Ujian Mahasiswa</h1><p className="text-sm text-gray-500">Total Data: {filteredResults.length}</p></div>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <div className="flex items-center space-x-2 bg-white p-2 rounded-lg shadow-sm border">
+                                        <Filter size={16} className="text-gray-500"/>
+                                        <select value={adminFilter} onChange={(e) => setAdminFilter(e.target.value)} className="bg-transparent text-sm font-semibold text-gray-700 outline-none">
+                                            <option value="ALL">Semua Ujian</option>
+                                            <option value="PRETEST">Pretes</option>
+                                            <option value="UTS">UTS</option>
+                                            <option value="UAS">UAS</option>
+                                        </select>
+                                    </div>
+                                    <button onClick={downloadCSV} className="flex items-center space-x-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-emerald-700 transition shadow">
+                                        <Download size={16}/> <span>Download CSV</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-200">
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left">
+                                        <thead className="bg-gray-50 border-b border-gray-200">
+                                            <tr>
+                                                <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Mahasiswa</th>
+                                                <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Ujian</th>
+                                                <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">B/S</th>
+                                                <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">Nilai</th>
+                                                <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Waktu</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-100 text-sm">
+                                            {filteredResults.length === 0 ? (
+                                                <tr><td colSpan="5" className="p-8 text-center text-gray-400 italic">Belum ada data masuk untuk filter ini.</td></tr>
+                                            ) : (
+                                                filteredResults.map((res, idx) => (
+                                                    <tr key={idx} className="hover:bg-gray-50 transition">
+                                                        <td className="p-4"><div className="font-semibold text-gray-800">{res.studentName}</div><div className="text-xs text-gray-500">{res.studentId} • {res.studentClass}</div></td>
+                                                        <td className="p-4"><span className="px-2 py-1 bg-gray-100 rounded text-xs font-medium text-gray-600">{res.examType}</span></td>
+                                                        <td className="p-4 text-center text-gray-600"><span className="text-emerald-600">{res.correct}</span> / <span className="text-red-500">{res.total - res.correct}</span></td>
+                                                        <td className="p-4 text-center font-bold text-emerald-600">{res.score.toFixed(0)}</td>
+                                                        <td className="p-4 text-gray-400 text-xs">{new Date(res.date).toLocaleString()}</td>
+                                                    </tr>
+                                                ))
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            switch (view) {
+                case 'LOGIN': return <LoginScreen />;
+                case 'DASHBOARD': return <StudentDashboard />;
+                case 'EXAM': return <ExamInterface />;
+                case 'RESULT': return <ResultScreen />;
+                case 'ADMIN': return <AdminDashboard />;
+                default: return <LoginScreen />;
+            }
+        }
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
